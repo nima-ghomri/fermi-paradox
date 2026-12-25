@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fermi Paradox — 3D Milky Way Colonization Simulation</title>
+  <meta name="description" content="Interactive 3D Milky Way starfield simulation of the Fermi Paradox. Add civilizations with different interstellar spread speeds and watch how quickly they colonize the galaxy." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Fullscreen 3D WebGL Canvas Container -->
+  <div id="canvas-container" aria-label="3D Milky Way Simulation"></div>
+
+  <!-- Placement Mode Banner -->
+  <div id="placement-banner" class="placement-banner hidden">
+    <span class="pulse-dot"></span>
+    <span>Click anywhere on the Milky Way disk to place <strong id="placement-civ-name">Civilization</strong></span>
+    <button id="cancel-placement-btn" class="btn-ghost-sm" type="button">Cancel (Esc)</button>
+  </div>
+
+  <!-- Top Cosmic Telemetry Bar -->
+  <header class="hud-top">
+    <div class="brand-block">
+      <div class="brand-title-row">
+        <h1>FERMI PARADOX</h1>
+        <span class="badge">3D MILKY WAY</span>
+      </div>
+      <p class="brand-subtitle" id="star-scale-subtitle">100,000 simulated stars → 100B Milky Way scale</p>
+    </div>
+
+    <div class="cosmic-clock-card">
+      <div class="clock-item">
+        <span class="label">AGE OF THE UNIVERSE</span>
+        <div class="value mono" id="universe-age-display">13.800000 Gyr</div>
+      </div>
+      <div class="clock-divider"></div>
+      <div class="clock-item">
+        <span class="label">SIMULATION ELAPSED</span>
+        <div class="value mono accent" id="sim-elapsed-display">+0 yr</div>
+      </div>
+      <div class="clock-divider"></div>
+      <div class="clock-item">
+        <span class="label">GALAXY CONQUERED</span>
+        <div class="value mono" id="galaxy-conquered-display">0.00%</div>
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <button id="info-btn" class="icon-btn" type="button" title="About the Fermi Paradox">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"></circle>
+          <path d="M12 16v-4"></path>
+          <path d="M12 8h.01"></path>
+        </svg>
+        <span>Paradox</span>
+      </button>
+      <button id="toggle-panel-btn" class="icon-btn" type="button" title="Toggle Controls Panel">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+          <path d="M15 3v18"></path>
+        </svg>
+        <span>Controls</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Right Control Sidebar -->
+  <aside id="control-panel" class="hud-panel">
+    <!-- Quick Scenarios -->
+    <section class="panel-section">
+      <div class="section-header">
+        <h2>Scenarios</h2>
+      </div>
+      <div class="scenario-grid">
+        <button class="scenario-btn active" data-scenario="classic" type="button">
+          <strong>Classic Fermi</strong>
+          <span>1 civ @ 0.01c (Earth)</span>
+        </button>
+        <button class="scenario-btn" data-scenario="race" type="button">
+          <strong>Galactic Race</strong>
+          <span>3 civs, mixed speeds</span>
+        </button>
+        <button class="scenario-btn" data-scenario="core-vs-rim" type="button">
+          <strong>Core vs. Rim</strong>
+          <span>Slow ancient vs. fast young</span>
+        </button>
+        <button class="scenario-btn" data-scenario="von-neumann" type="button">
+          <strong>Von Neumann</strong>
+          <span>Self-replicating @ 0.10c</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Add Civilization -->
+    <section class="panel-section">
+      <div class="section-header">
+        <h2>Add Civilization</h2>
+      </div>
+      <form id="add-civ-form" class="civ-form">
+        <div class="form-row">
+          <label for="civ-name-input">Name</label>
+          <div class="input-with-btn">
+            <input id="civ-name-input" type="text" maxlength="24" placeholder="e.g. Terran Union" required />
+            <button id="random-name-btn" type="button" class="btn-icon-inline" title="Randomize Name">↻</button>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <label>Color</label>
+          <div id="color-swatches" class="color-swatches"></div>
+        </div>
+
+        <div class="form-row">
+          <div class="label-row">
+            <label for="civ-speed-slider">Spread Speed</label>
+            <span id="civ-speed-readout" class="mono highlight">0.010 c</span>
+          </div>
+          <input id="civ-speed-slider" type="range" min="0" max="100" value="40" step="0.5" />
+          <div class="speed-presets">
+            <button type="button" class="chip" data-speed="0.002">0.002c</button>
+            <button type="button" class="chip" data-speed="0.01">0.01c</button>
+            <button type="button" class="chip" data-speed="0.05">0.05c</button>
+            <button type="button" class="chip" data-speed="0.1">0.1c</button>
+            <button type="button" class="chip" data-speed="0.25">0.25c</button>
+          </div>
+          <p class="hint" id="speed-crossing-hint">Crosses 100,000 ly galaxy in ~10.0 Myr</p>
+        </div>
+
+        <div class="spawn-actions">
+          <button id="place-click-btn" type="button" class="btn-primary">
+            ✦ Click Galaxy to Place
+          </button>
+          <div class="spawn-quick-row">
+            <button id="spawn-sol-btn" type="button" class="btn-secondary">At Earth (Sol)</button>
+            <button id="spawn-random-btn" type="button" class="btn-secondary">Random Star</button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <!-- Active Civilizations -->
+    <section class="panel-section civ-list-section">
+      <div class="section-header">
+        <h2>Civilizations <span id="civ-count-badge" class="count-pill">0</span></h2>
+        <button id="clear-civs-btn" class="btn-text-danger" type="button">Clear All</button>
+      </div>
+      <div id="civ-list" class="civ-list">
+        <!-- Populated dynamically -->
+      </div>
+    </section>
+
+    <!-- Display & Performance Options -->
+    <section class="panel-section">
+      <div class="section-header">
+        <h2>Galaxy &amp; View</h2>
+      </div>
+      <div class="options-grid">
+        <label class="toggle-row">
+          <span>Wavefront Shells</span>
+          <input id="toggle-shells" type="checkbox" checked />
+        </label>
+        <label class="toggle-row">
+          <span>Earth (Sol) Marker</span>
+          <input id="toggle-sol" type="checkbox" checked />
+        </label>
+        <label class="toggle-row">
+          <span>Galactic Scale Grid</span>
+          <input id="toggle-grid" type="checkbox" checked />
+        </label>
+        <div class="form-row compact">
+          <div class="label-row">
+            <label for="star-count-select">Simulated Stars</label>
+            <span class="hint-inline">subset of 100B</span>
+          </div>
+          <select id="star-count-select">
+            <option value="50000">50,000 stars (Fast)</option>
+            <option value="100000" selected>100,000 stars (Balanced)</option>
+            <option value="150000">150,000 stars (Ultra)</option>
+          </select>
+        </div>
+      </div>
+    </section>
+  </aside>
+
+  <!-- Bottom Simulation Transport Bar -->
+  <footer class="hud-bottom">
+    <div class="transport-controls">
+      <button id="play-pause-btn" class="btn-play" type="button" title="Play / Pause (Space)">
+        <span id="play-pause-icon">❚❚</span>
+        <span id="play-pause-label">Pause</span>
+      </button>
+      <button id="reset-sim-btn" class="btn-ghost" type="button" title="Reset Simulation Time">
+        ↺ Reset
+      </button>
+    </div>
+
+    <div class="time-speed-control">
+      <div class="label-row">
+        <span class="label">TIME RATE</span>
+        <span id="time-rate-readout" class="mono">250 kyr / sec</span>
+      </div>
+      <input id="time-rate-slider" type="range" min="0" max="100" value="58" step="0.5" />
+    </div>
+
+    <div class="camera-presets">
+      <button class="cam-btn" data-cam="oblique" type="button" title="3D Oblique View">3D</button>
+      <button class="cam-btn" data-cam="top" type="button" title="Top-Down View">Top</button>
+      <button class="cam-btn" data-cam="edge" type="button" title="Edge-On Disk View">Edge</button>
+      <button class="cam-btn" data-cam="sol" type="button" title="Focus on Earth (Sol)">Sol</button>
+    </div>
+  </footer>
+
+  <!-- Fermi Paradox Explainer Modal -->
+  <div id="info-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="modal-title">The Fermi Paradox</h2>
+        <button id="close-modal-btn" class="btn-icon-inline" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <p>
+          In 1950, physicist Enrico Fermi asked a deceptively simple question:
+          <strong>"Where is everybody?"</strong>
+        </p>
+        <p>
+          The Milky Way is roughly <strong>100,000 light-years</strong> across and contains over
+          <strong>100 billion stars</strong>, billions of which are billions of years older than our Sun.
+          Yet as this simulation shows, even a civilization spreading at just <strong>1% the speed of light (0.01c)</strong>
+          can colonize the entire galaxy in roughly <strong>10 million years</strong> — less than
+          <strong>0.08%</strong> of the universe's 13.8-billion-year age.
+        </p>
+        <div class="modal-stats">
+          <div>
+            <span class="label">Milky Way Diameter</span>
+            <strong class="mono">~100,000 ly</strong>
+          </div>
+          <div>
+            <span class="label">Sol Distance to Core</span>
+            <strong class="mono">~26,000 ly</strong>
+          </div>
+          <div>
+            <span class="label">Crossing @ 0.01c</span>
+            <strong class="mono">~10 Myr</strong>
+          </div>
+          <div>
+            <span class="label">Universe Age</span>
+            <strong class="mono">13,800 Myr</strong>
+          </div>
+        </div>
+        <p class="modal-tip">
+          <strong>Controls:</strong> Drag to orbit the 3D galaxy, scroll to zoom, right-drag to pan,
+          press <kbd>Space</kbd> to play/pause, and click <em>Click Galaxy to Place</em> to spawn new civilizations anywhere.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
