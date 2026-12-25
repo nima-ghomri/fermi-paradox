@@ -30,15 +30,15 @@ function loadScenario(scenarioId) {
   sim.isRunning = true;
 
   if (scenarioId === 'classic') {
-    sim.timeRateYearsPerSec = 250_000;
+    sim.timeRateYearsPerSec = 90_000;
     sim.addCivilization({
       name: 'Humanity (Sol)',
       colorHex: CIV_PALETTE[0],
-      speedC: 0.01, // 1% speed of light (~10 Myr to cross Milky Way)
+      speedC: 0.01, // 1% speed of light
       origin: SOL_POSITION.clone(),
     });
   } else if (scenarioId === 'race') {
-    sim.timeRateYearsPerSec = 200_000;
+    sim.timeRateYearsPerSec = 100_000;
     sim.addCivilization({
       name: 'Terran Union',
       colorHex: CIV_PALETTE[0],
@@ -83,7 +83,7 @@ function loadScenario(scenarioId) {
     });
   }
 
-  renderer.syncCivilizations(sim.civilizations);
+  renderer.syncSimulation(sim);
   if (ui) {
     ui._setTimeRate(sim.timeRateYearsPerSec);
     ui.syncPlayPauseButton();
@@ -98,7 +98,7 @@ const ui = new SimulationUI({
     galaxy = createMilkyWayGalaxy(newCount);
     renderer.replaceGalaxy(galaxy);
     sim.replaceGalaxy(galaxy);
-    renderer.syncCivilizations(sim.civilizations);
+    renderer.syncSimulation(sim);
   },
   onLoadScenario: loadScenario,
 });
@@ -120,7 +120,7 @@ function animate(now) {
   lastFrameTime = now;
 
   sim.step(dtSeconds);
-  renderer.syncCivilizations(sim.civilizations);
+  renderer.syncSimulation(sim);
   renderer.render();
 
   // Throttle DOM text updates to ~15 Hz for buttery 60 FPS WebGL rendering

@@ -325,10 +325,10 @@ export function createMilkyWayGalaxy(starCount = 100_000, seed = 421337) {
         if (aConquered > 0.5) {
           float ageSinceConquest = max(0.0, uSimTime - aConquerTime);
           frontier = exp(-ageSinceConquest / max(1000.0, uFrontierFade));
-          // Blend vivid civilization color with bright white-hot leading edge
-          finalColor = mix(aCivColor, vec3(1.0, 1.0, 1.0), frontier * 0.65);
-          sizeMult = 1.38 + frontier * 1.15;
-          alpha = min(1.35, max(0.78, aBrightness * 1.35) + frontier * 0.55);
+          // Keep conquered stars crisp and vividly colored with a subtle bright frontier edge
+          finalColor = mix(aCivColor, vec3(1.0, 1.0, 1.0), frontier * 0.25);
+          sizeMult = 1.18 + frontier * 0.42;
+          alpha = min(1.05, max(0.62, aBrightness * 1.12) + frontier * 0.22);
         }
 
         vColor = finalColor;
@@ -368,6 +368,9 @@ export function createMilkyWayGalaxy(starCount = 100_000, seed = 421337) {
   const points = new THREE.Points(geometry, material);
   points.frustumCulled = false;
 
+  // Build a fast 3D Spatial Hash Grid (CSR layout) for star-to-star neighbor queries
+  const spatialGrid = buildSpatialGrid(positions, starCount);
+
   return {
     starCount,
     points,
@@ -377,6 +380,65 @@ export function createMilkyWayGalaxy(starCount = 100_000, seed = 421337) {
     civColors,
     conquered,
     conquerTime,
+    spatialGrid,
+  };
+}
+
+/**
+ * Builds a flat Compressed Sparse Row (CSR) 3D spatial grid over all stars
+ * for fast O(1) cell neighbor lookups during star-to-star colonization.
+ */
+function buildSpatialGrid(positions, starCount) {
+  const cellSize = 1.75; // Tighter 1,750 ly cells for fast expanding-shell neighbor queries
+  const minX = -63, maxX = 63;
+  const minY = -39, maxY = 39;
+  const minZ = -63, maxZ = 63;
+
+  const dimX = Math.ceil((maxX - minX) / cellSize);
+  const dimY = Math.ceil((maxY - minY) / cellSize);
+  const dimZ = Math.ceil((maxZ - minZ) / cellSize);
+  const totalCells = dimX * dimY * dimZ;
+
+  const cellCounts = new Int32Array(totalCells);
+  const starCell = new Int32Array(starCount);
+
+  const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+
+  for (let i = 0; i < starCount; i++) {
+    const i3 = i * 3;
+    const cx = clamp(Math.floor((positions[i3] - minX) / cellSize), 0, dimX - 1);
+    const cy = clamp(Math.floor((positions[i3 + 1] - minY) / cellSize), 0, dimY - 1);
+    const cz = clamp(Math.floor((positions[i3 + 2] - minZ) / cellSize), 0, dimZ - 1);
+    const cellIdx = (cy * dimZ + cz) * dimX + cx;
+    starCell[i] = cellIdx;
+    cellCounts[cellIdx]++;
+  }
+
+  const cellStart = new Int32Array(totalCells + 1);
+  for (let c = 0; c < totalCells; c++) {
+    cellStart[c + 1] = cellStart[c] + cellCounts[c];
+  }
+
+  const cellStars = new Int32Array(starCount);
+  const writeCursor = new Int32Array(cellStart.subarray(0, totalCells));
+  for (let i = 0; i < starCount; i++) {
+    const c = starCell[i];
+    cellStars[writeCursor[c]++] = i;
+  }
+
+  return {
+    cellSize,
+    minX,
+    minY,
+    minZ,
+    dimX,
+    dimY,
+    dimZ,
+    totalCells,
+    cellCounts,
+    starCell,
+    cellStart,
+    cellStars,
   };
 }
 

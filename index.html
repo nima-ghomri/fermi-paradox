@@ -167,8 +167,8 @@
       </div>
       <div class="options-grid">
         <label class="toggle-row">
-          <span>Wavefront Shells</span>
-          <input id="toggle-shells" type="checkbox" checked />
+          <span>Expansion Paths</span>
+          <input id="toggle-paths" type="checkbox" checked />
         </label>
         <label class="toggle-row">
           <span>Earth (Sol) Marker</span>
@@ -193,31 +193,61 @@
     </section>
   </aside>
 
-  <!-- Bottom Simulation Transport Bar -->
-  <footer class="hud-bottom">
-    <div class="transport-controls">
-      <button id="play-pause-btn" class="btn-play" type="button" title="Play / Pause (Space)">
-        <span id="play-pause-icon">❚❚</span>
-        <span id="play-pause-label">Pause</span>
-      </button>
-      <button id="reset-sim-btn" class="btn-ghost" type="button" title="Reset Simulation Time">
-        ↺ Reset
-      </button>
-    </div>
-
-    <div class="time-speed-control">
-      <div class="label-row">
-        <span class="label">TIME RATE</span>
-        <span id="time-rate-readout" class="mono">250 kyr / sec</span>
+  <!-- Bottom Cosmic Timeline + Simulation Transport Bar -->
+  <footer id="hud-bottom-dock" class="hud-bottom-dock">
+    <!-- Interactive Cosmic Timeline (0 Gyr .. 15.0 Gyr) -->
+    <div class="cosmic-timeline-bar">
+      <div class="timeline-header">
+        <span class="label">COSMIC TIMELINE <span class="hint-inline">(click to set start epoch)</span></span>
+        <span id="timeline-epoch-label" class="mono timeline-epoch-label">Present Day · 13.80 Gyr</span>
       </div>
-      <input id="time-rate-slider" type="range" min="0" max="100" value="58" step="0.5" />
+      <div id="cosmic-timeline-track" class="timeline-track" role="slider" aria-label="Universe Start Age" aria-valuemin="0" aria-valuemax="15" aria-valuenow="13.8" tabindex="0">
+        <!-- Filled span from start epoch to current sim time -->
+        <div id="timeline-elapsed-span" class="timeline-elapsed-span"></div>
+        <!-- Fixed Present Day (13.8 Gyr) indicator -->
+        <div id="timeline-now-marker" class="timeline-now-marker" title="Present Day (13.8 Gyr)">
+          <span class="now-tag">NOW</span>
+        </div>
+        <!-- Live Current Simulation Time playhead -->
+        <div id="timeline-current-head" class="timeline-current-head" title="Current Simulation Time"></div>
+        <!-- Clickable astronomical milestones populated by JS -->
+        <div id="timeline-milestones" class="timeline-milestones"></div>
+      </div>
+      <div class="timeline-scale-labels mono">
+        <span>0 Gyr (Big Bang)</span>
+        <span>4 Gyr (Disk)</span>
+        <span>9.2 Gyr (Earth)</span>
+        <span>13.8 Gyr (Now)</span>
+        <span>15 Gyr</span>
+      </div>
     </div>
 
-    <div class="camera-presets">
-      <button class="cam-btn" data-cam="oblique" type="button" title="3D Oblique View">3D</button>
-      <button class="cam-btn" data-cam="top" type="button" title="Top-Down View">Top</button>
-      <button class="cam-btn" data-cam="edge" type="button" title="Edge-On Disk View">Edge</button>
-      <button class="cam-btn" data-cam="sol" type="button" title="Focus on Earth (Sol)">Sol</button>
+    <!-- Transport Controls Row -->
+    <div class="hud-bottom">
+      <div class="transport-controls">
+        <button id="play-pause-btn" class="btn-play" type="button" title="Play / Pause (Space)">
+          <span id="play-pause-icon">❚❚</span>
+          <span id="play-pause-label">Pause</span>
+        </button>
+        <button id="reset-sim-btn" class="btn-ghost" type="button" title="Reset Simulation Time">
+          ↺ Reset
+        </button>
+      </div>
+
+      <div class="time-speed-control">
+        <div class="label-row">
+          <span class="label">TIME RATE</span>
+          <span id="time-rate-readout" class="mono">90.0 kyr / sec</span>
+        </div>
+        <input id="time-rate-slider" type="range" min="0" max="100" value="48" step="0.5" />
+      </div>
+
+      <div class="camera-presets">
+        <button class="cam-btn" data-cam="oblique" type="button" title="3D Oblique View">3D</button>
+        <button class="cam-btn" data-cam="top" type="button" title="Top-Down View">Top</button>
+        <button class="cam-btn" data-cam="edge" type="button" title="Edge-On Disk View">Edge</button>
+        <button class="cam-btn" data-cam="sol" type="button" title="Focus on Earth (Sol)">Sol</button>
+      </div>
     </div>
   </footer>
 

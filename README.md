@@ -8,7 +8,7 @@ Instead of a flat background image, the Milky Way is rendered from **100,000 ind
 
 - **Procedural 3D Milky Way Starfield**: Real 3D star coordinates in light-years with spectral colors and glowing custom GLSL shaders.
 - **Multi-Civilization Spread Simulation**: Add civilizations anywhere in the galaxy (click directly on the 3D Milky Way, spawn at Earth/Sol, or pick a random star) with custom names, colors, and interstellar spread speeds (`0.001c` – `0.50c`).
-- **Competitive Territory Expansion**: Multiple civilizations expand simultaneously in 3D space with luminous colonization wavefronts and exact earliest-arrival territory boundaries.
+- **Star-to-Star Hub Colonization**: Every conquered star settles and becomes a new center of expansion, launching colony ships to nearby unconquered stars — producing organic, non-spherical branching paths along spiral arms and across inter-arm bridges rather than a simple sphere.
 - **Cosmic Telemetry**: Live **Age of the Universe** (`13.8 Gyr` + elapsed simulation years), per-civilization **age**, **simulated stars conquered**, percentage of galaxy, and **extrapolated Milky Way equivalent** (out of 100 billion stars).
 - **Built-in Scenarios**: *Classic Fermi (0.01c)*, *Galactic Race*, *Core vs. Rim*, and *Von Neumann Probes (0.10c)*.
 

@@ -1,5 +1,14 @@
 import * as THREE from 'three';
 import { SOL_POSITION, MILKY_WAY_REAL_STARS } from './galaxy.js';
+import { UNIVERSE_PRESENT_AGE_YEARS, UNIVERSE_MAX_TIMELINE_YEARS } from './simulation.js';
+
+const COSMIC_MILESTONES = [
+  { gyr: 0.8, label: 'Milky Way Forms (0.8 Gyr)' },
+  { gyr: 4.0, label: 'Milky Way Disk Stabilizes (4.0 Gyr)' },
+  { gyr: 9.2, label: 'Sun & Earth Form (9.2 Gyr)' },
+  { gyr: 10.0, label: 'Early Life on Earth (10.0 Gyr)' },
+  { gyr: 13.8, label: 'Present Day — Now (13.8 Gyr)' },
+];
 
 export const CIV_PALETTE = [
   '#2dd4bf', // Teal
@@ -95,6 +104,7 @@ export class SimulationUI {
 
     this._cacheElements();
     this._initColorSwatches();
+    this._initCosmicTimeline();
     this._bindControls();
     this._setFormSpeed(0.01);
     this._setTimeRate(this.sim.timeRateYearsPerSec);
@@ -111,6 +121,7 @@ export class SimulationUI {
       starScaleSubtitle: document.getElementById('star-scale-subtitle'),
 
       controlPanel: document.getElementById('control-panel'),
+      hudBottomDock: document.getElementById('hud-bottom-dock'),
       togglePanelBtn: document.getElementById('toggle-panel-btn'),
       infoBtn: document.getElementById('info-btn'),
       infoModal: document.getElementById('info-modal'),
@@ -134,7 +145,7 @@ export class SimulationUI {
       civList: document.getElementById('civ-list'),
       clearCivsBtn: document.getElementById('clear-civs-btn'),
 
-      toggleShells: document.getElementById('toggle-shells'),
+      togglePaths: document.getElementById('toggle-paths'),
       toggleSol: document.getElementById('toggle-sol'),
       toggleGrid: document.getElementById('toggle-grid'),
       starCountSelect: document.getElementById('star-count-select'),
@@ -145,7 +156,88 @@ export class SimulationUI {
       resetSimBtn: document.getElementById('reset-sim-btn'),
       timeRateSlider: document.getElementById('time-rate-slider'),
       timeRateReadout: document.getElementById('time-rate-readout'),
+
+      timelineTrack: document.getElementById('cosmic-timeline-track'),
+      timelineElapsedSpan: document.getElementById('timeline-elapsed-span'),
+      timelineNowMarker: document.getElementById('timeline-now-marker'),
+      timelineCurrentHead: document.getElementById('timeline-current-head'),
+      timelineMilestones: document.getElementById('timeline-milestones'),
+      timelineEpochLabel: document.getElementById('timeline-epoch-label'),
     };
+  }
+
+  _initCosmicTimeline() {
+    const maxGyr = UNIVERSE_MAX_TIMELINE_YEARS / 1e9;
+    const nowPct = (UNIVERSE_PRESENT_AGE_YEARS / UNIVERSE_MAX_TIMELINE_YEARS) * 100;
+    this.el.timelineNowMarker.style.left = `${nowPct}%`;
+
+    this.el.timelineMilestones.innerHTML = '';
+    for (const m of COSMIC_MILESTONES) {
+      const dot = document.createElement('button');
+      dot.type = 'button';
+      dot.className = 'timeline-milestone';
+      dot.style.left = `${(m.gyr / maxGyr) * 100}%`;
+      dot.title = `Jump to ${m.label}`;
+      dot.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this._selectUniverseStartGyr(m.gyr);
+      });
+      this.el.timelineMilestones.appendChild(dot);
+    }
+
+    // Clicking the NOW marker jumps straight to Present Day (13.8 Gyr)
+    this.el.timelineNowMarker.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this._selectUniverseStartGyr(UNIVERSE_PRESENT_AGE_YEARS / 1e9);
+    });
+
+    const pickFromPointer = (clientX) => {
+      const rect = this.el.timelineTrack.getBoundingClientRect();
+      const frac = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+      const gyr = Math.round(frac * maxGyr * 10) / 10; // Snap neatly to 0.1 Gyr increments
+      this._selectUniverseStartGyr(gyr);
+    };
+
+    let dragging = false;
+    this.el.timelineTrack.addEventListener('pointerdown', (e) => {
+      dragging = true;
+      this.el.timelineTrack.setPointerCapture(e.pointerId);
+      pickFromPointer(e.clientX);
+    });
+    this.el.timelineTrack.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      pickFromPointer(e.clientX);
+    });
+    this.el.timelineTrack.addEventListener('pointerup', () => {
+      dragging = false;
+    });
+    this.el.timelineTrack.addEventListener('pointercancel', () => {
+      dragging = false;
+    });
+  }
+
+  _selectUniverseStartGyr(gyr) {
+    this.sim.setUniverseStartAge(gyr * 1_000_000_000);
+    this.renderer.syncSimulation(this.sim);
+    this.updateTelemetry();
+  }
+
+  _describeCosmicEpoch(ageYears) {
+    const gyr = ageYears / 1e9;
+    const diffFromNow = (UNIVERSE_PRESENT_AGE_YEARS - ageYears) / 1e9;
+    if (Math.abs(diffFromNow) < 0.02) {
+      return `Present Day · ${gyr.toFixed(2)} Gyr`;
+    }
+    if (diffFromNow > 0) {
+      let era = '';
+      if (gyr < 1.2) era = 'Proto-Milky Way';
+      else if (gyr < 4.5) era = 'Early Disk Era';
+      else if (gyr < 9.0) era = 'Pre-Solar Milky Way';
+      else if (gyr < 9.7) era = 'Sun & Earth Form';
+      else era = 'Earth Life Era';
+      return `${era} · ${diffFromNow.toFixed(2)} Gyr before Now`;
+    }
+    return `Future · +${Math.abs(diffFromNow).toFixed(2)} Gyr after Now`;
   }
 
   _initColorSwatches() {
@@ -222,7 +314,7 @@ export class SimulationUI {
       speedC,
       origin: originVec3,
     });
-    this.renderer.syncCivilizations(this.sim.civilizations);
+    this.renderer.syncSimulation(this.sim);
     this._clearActiveScenarioBadge();
     this._advanceColorAndName();
     this.refreshCivList();
@@ -271,7 +363,8 @@ export class SimulationUI {
   _bindControls() {
     // Panel toggle
     this.el.togglePanelBtn.addEventListener('click', () => {
-      this.el.controlPanel.classList.toggle('collapsed');
+      const collapsed = this.el.controlPanel.classList.toggle('collapsed');
+      this.el.hudBottomDock.classList.toggle('panel-collapsed', collapsed);
     });
 
     // Info modal
@@ -336,15 +429,15 @@ export class SimulationUI {
     this.el.clearCivsBtn.addEventListener('click', () => {
       this._exitPlacementMode();
       this.sim.clearCivilizations();
-      this.renderer.syncCivilizations(this.sim.civilizations);
+      this.renderer.syncSimulation(this.sim);
       this._clearActiveScenarioBadge();
       this.refreshCivList();
       this.updateTelemetry();
     });
 
     // Display options
-    this.el.toggleShells.addEventListener('change', (e) => {
-      this.renderer.setShowShells(e.target.checked);
+    this.el.togglePaths.addEventListener('change', (e) => {
+      this.renderer.setShowPaths(e.target.checked);
     });
     this.el.toggleSol.addEventListener('change', (e) => {
       this.renderer.setShowSol(e.target.checked);
@@ -368,7 +461,7 @@ export class SimulationUI {
 
     this.el.resetSimBtn.addEventListener('click', () => {
       this.sim.resetTime();
-      this.renderer.syncCivilizations(this.sim.civilizations);
+      this.renderer.syncSimulation(this.sim);
       this.updateTelemetry();
     });
 
@@ -451,7 +544,7 @@ export class SimulationUI {
       });
       card.querySelector('.delete').addEventListener('click', () => {
         this.sim.removeCivilization(civ.id);
-        this.renderer.syncCivilizations(this.sim.civilizations);
+        this.renderer.syncSimulation(this.sim);
         this._clearActiveScenarioBadge();
         this.refreshCivList();
         this.updateTelemetry();
@@ -467,11 +560,21 @@ export class SimulationUI {
    * Lightweight per-frame / throttled HUD telemetry update without rebuilding DOM.
    */
   updateTelemetry() {
-    this.el.universeAge.textContent = formatUniverseAge(this.sim.getUniverseAgeYears());
+    const currentAgeYears = this.sim.getUniverseAgeYears();
+    this.el.universeAge.textContent = formatUniverseAge(currentAgeYears);
     this.el.simElapsed.textContent = `+${formatDurationYears(this.sim.simTimeYears)}`;
 
     const pct = this.sim.getGalaxyConqueredFraction() * 100;
     this.el.galaxyConquered.textContent = `${pct.toFixed(2)}%`;
+
+    // Update Cosmic Timeline markers & live current-time playhead
+    const startPct = Math.max(0, Math.min(100, (this.sim.universeStartAgeYears / UNIVERSE_MAX_TIMELINE_YEARS) * 100));
+    const curPct = Math.max(0, Math.min(100, (currentAgeYears / UNIVERSE_MAX_TIMELINE_YEARS) * 100));
+    this.el.timelineCurrentHead.style.left = `${curPct}%`;
+    this.el.timelineElapsedSpan.style.left = `${startPct}%`;
+    this.el.timelineElapsedSpan.style.width = `${Math.max(0, curPct - startPct)}%`;
+    this.el.timelineEpochLabel.textContent = this._describeCosmicEpoch(currentAgeYears);
+    this.el.timelineTrack.setAttribute('aria-valuenow', (currentAgeYears / 1e9).toFixed(2));
 
     const totalStars = this.sim.galaxy.starCount;
     for (const civ of this.sim.civilizations) {
