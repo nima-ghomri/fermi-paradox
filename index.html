@@ -75,6 +75,33 @@
     </div>
   </header>
 
+  <!-- Voyager 1 & 2 Live Telemetry Card (top-left) -->
+  <div id="voyager-hud-card" class="voyager-card">
+    <div class="voyager-card-header">
+      <div class="voyager-title">
+        <span class="voyager-star">✦</span>
+        <strong>VOYAGER 1 &amp; 2</strong>
+      </div>
+      <span id="voyager-status-display" class="voyager-speed-pill mono">Interstellar</span>
+    </div>
+    <div class="voyager-probe-row">
+      <div class="voyager-probe-info">
+        <span class="probe-badge v1">V1</span>
+        <span class="mono probe-speed">17.0 km/s</span>
+        <span id="voyager1-distance-display" class="mono probe-dist">168 AU</span>
+      </div>
+      <button id="focus-voyager1-btn" class="civ-mini-btn" type="button" title="Focus Camera on Voyager 1">◎</button>
+    </div>
+    <div class="voyager-probe-row">
+      <div class="voyager-probe-info">
+        <span class="probe-badge v2">V2</span>
+        <span class="mono probe-speed">15.4 km/s</span>
+        <span id="voyager2-distance-display" class="mono probe-dist">141 AU</span>
+      </div>
+      <button id="focus-voyager2-btn" class="civ-mini-btn" type="button" title="Focus Camera on Voyager 2">◎</button>
+    </div>
+  </div>
+
   <!-- Right Control Sidebar -->
   <aside id="control-panel" class="hud-panel">
     <!-- Quick Scenarios -->
@@ -128,11 +155,12 @@
           </div>
           <input id="civ-speed-slider" type="range" min="0" max="100" value="40" step="0.5" />
           <div class="speed-presets">
-            <button type="button" class="chip" data-speed="0.002">0.002c</button>
-            <button type="button" class="chip" data-speed="0.01">0.01c</button>
-            <button type="button" class="chip" data-speed="0.05">0.05c</button>
-            <button type="button" class="chip" data-speed="0.1">0.1c</button>
-            <button type="button" class="chip" data-speed="0.25">0.25c</button>
+            <button type="button" class="chip chip-famous" data-speed="0.00005137" title="Voyager 2 — 15.4 km/s">Voyager 2</button>
+            <button type="button" class="chip chip-famous" data-speed="0.00005671" title="Voyager 1 — 17.0 km/s">Voyager 1</button>
+            <button type="button" class="chip chip-famous" data-speed="0.00064" title="Parker Solar Probe — 192 km/s">Parker</button>
+            <button type="button" class="chip" data-speed="0.01" title="Generation Ship — 1% light speed">0.01c</button>
+            <button type="button" class="chip" data-speed="0.05" title="Project Orion / Fusion — 5% light speed">Orion 0.05c</button>
+            <button type="button" class="chip" data-speed="0.2" title="Breakthrough Starshot — 20% light speed">Starshot 0.2c</button>
           </div>
           <p class="hint" id="speed-crossing-hint">Crosses 100,000 ly galaxy in ~10.0 Myr</p>
         </div>
@@ -173,6 +201,10 @@
         <label class="toggle-row">
           <span>Earth (Sol) Marker</span>
           <input id="toggle-sol" type="checkbox" checked />
+        </label>
+        <label class="toggle-row">
+          <span>Voyager 1 &amp; 2 Probes</span>
+          <input id="toggle-voyager" type="checkbox" checked />
         </label>
         <label class="toggle-row">
           <span>Galactic Scale Grid</span>
@@ -247,6 +279,7 @@
         <button class="cam-btn" data-cam="top" type="button" title="Top-Down View">Top</button>
         <button class="cam-btn" data-cam="edge" type="button" title="Edge-On Disk View">Edge</button>
         <button class="cam-btn" data-cam="sol" type="button" title="Focus on Earth (Sol)">Sol</button>
+        <button class="cam-btn cam-btn-gold" data-cam="voyagers" type="button" title="Frame Voyager 1 &amp; 2 Trajectories">Voyagers</button>
       </div>
     </div>
   </footer>

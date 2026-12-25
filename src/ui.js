@@ -1,6 +1,12 @@
 import * as THREE from 'three';
 import { SOL_POSITION, MILKY_WAY_REAL_STARS } from './galaxy.js';
 import { UNIVERSE_PRESENT_AGE_YEARS, UNIVERSE_MAX_TIMELINE_YEARS } from './simulation.js';
+import {
+  VOYAGER1_SPEED_C,
+  VOYAGER1_INITIAL_LY,
+  VOYAGER2_SPEED_C,
+  VOYAGER2_INITIAL_LY,
+} from './renderer.js';
 
 const COSMIC_MILESTONES = [
   { gyr: 0.8, label: 'Milky Way Forms (0.8 Gyr)' },
@@ -64,31 +70,34 @@ export function formatStarCountCompact(count) {
   return `${Math.round(count)}`;
 }
 
-// Logarithmic mapping for spread speed slider [0..100] -> [0.001c .. 0.5c]
+// Logarithmic mapping for spread speed slider [0..100] -> [0.00005c (Voyager 2) .. 0.5c]
+const MIN_SPEED_C = 0.00005;
+const MAX_SPEED_C = 0.5;
+
 function sliderToSpeedC(val) {
-  const minLog = Math.log10(0.001);
-  const maxLog = Math.log10(0.5);
+  const minLog = Math.log10(MIN_SPEED_C);
+  const maxLog = Math.log10(MAX_SPEED_C);
   return Math.pow(10, minLog + (val / 100) * (maxLog - minLog));
 }
 
 function speedCToSlider(speedC) {
-  const minLog = Math.log10(0.001);
-  const maxLog = Math.log10(0.5);
-  const clamped = Math.max(0.001, Math.min(0.5, speedC));
+  const minLog = Math.log10(MIN_SPEED_C);
+  const maxLog = Math.log10(MAX_SPEED_C);
+  const clamped = Math.max(MIN_SPEED_C, Math.min(MAX_SPEED_C, speedC));
   return ((Math.log10(clamped) - minLog) / (maxLog - minLog)) * 100;
 }
 
-// Logarithmic mapping for time rate slider [0..100] -> [1,000 yr/s .. 5,000,000 yr/s]
+// Logarithmic mapping for time rate slider [0..100] -> [1,000 yr/s .. 50,000,000 yr/s]
 function sliderToTimeRate(val) {
   const minLog = Math.log10(1_000);
-  const maxLog = Math.log10(5_000_000);
+  const maxLog = Math.log10(50_000_000);
   return Math.pow(10, minLog + (val / 100) * (maxLog - minLog));
 }
 
 function timeRateToSlider(rate) {
   const minLog = Math.log10(1_000);
-  const maxLog = Math.log10(5_000_000);
-  const clamped = Math.max(1_000, Math.min(5_000_000, rate));
+  const maxLog = Math.log10(50_000_000);
+  const clamped = Math.max(1_000, Math.min(50_000_000, rate));
   return ((Math.log10(clamped) - minLog) / (maxLog - minLog)) * 100;
 }
 
@@ -147,8 +156,16 @@ export class SimulationUI {
 
       togglePaths: document.getElementById('toggle-paths'),
       toggleSol: document.getElementById('toggle-sol'),
+      toggleVoyager: document.getElementById('toggle-voyager'),
       toggleGrid: document.getElementById('toggle-grid'),
       starCountSelect: document.getElementById('star-count-select'),
+
+      voyagerCard: document.getElementById('voyager-hud-card'),
+      focusVoyager1Btn: document.getElementById('focus-voyager1-btn'),
+      focusVoyager2Btn: document.getElementById('focus-voyager2-btn'),
+      voyager1Distance: document.getElementById('voyager1-distance-display'),
+      voyager2Distance: document.getElementById('voyager2-distance-display'),
+      voyagerStatus: document.getElementById('voyager-status-display'),
 
       playPauseBtn: document.getElementById('play-pause-btn'),
       playPauseIcon: document.getElementById('play-pause-icon'),
@@ -289,8 +306,18 @@ export class SimulationUI {
   }
 
   _updateSpeedReadout(speedC) {
-    const formatted = speedC < 0.01 ? speedC.toFixed(4) : speedC < 0.1 ? speedC.toFixed(3) : speedC.toFixed(2);
-    this.el.civSpeedReadout.textContent = `${formatted} c`;
+    let label;
+    if (speedC < 0.001) {
+      const kmPerSec = speedC * 299792.458;
+      label = `${speedC.toFixed(6)} c (${kmPerSec.toFixed(1)} km/s)`;
+    } else if (speedC < 0.01) {
+      label = `${speedC.toFixed(4)} c`;
+    } else if (speedC < 0.1) {
+      label = `${speedC.toFixed(3)} c`;
+    } else {
+      label = `${speedC.toFixed(2)} c`;
+    }
+    this.el.civSpeedReadout.textContent = label;
     const crossingYears = 100_000 / speedC;
     this.el.speedCrossingHint.textContent = `Crosses 100,000 ly galaxy in ~${formatDurationYears(crossingYears)}`;
   }
@@ -442,6 +469,18 @@ export class SimulationUI {
     this.el.toggleSol.addEventListener('change', (e) => {
       this.renderer.setShowSol(e.target.checked);
     });
+    this.el.toggleVoyager.addEventListener('change', (e) => {
+      this.renderer.setShowVoyager(e.target.checked);
+      this.el.voyagerCard.classList.toggle('hidden', !e.target.checked);
+    });
+    const focusProbe = (preset) => {
+      if (this.sim.getUniverseAgeYears() < UNIVERSE_PRESENT_AGE_YEARS) {
+        this._selectUniverseStartGyr(UNIVERSE_PRESENT_AGE_YEARS / 1e9);
+      }
+      this.renderer.setCameraPreset(preset);
+    };
+    this.el.focusVoyager1Btn.addEventListener('click', () => focusProbe('voyager1'));
+    this.el.focusVoyager2Btn.addEventListener('click', () => focusProbe('voyager2'));
     this.el.toggleGrid.addEventListener('change', (e) => {
       this.renderer.setShowGrid(e.target.checked);
     });
@@ -473,6 +512,9 @@ export class SimulationUI {
     // Camera presets
     document.querySelectorAll('.cam-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
+        if (btn.dataset.cam === 'voyagers' && this.sim.getUniverseAgeYears() < UNIVERSE_PRESENT_AGE_YEARS) {
+          this._selectUniverseStartGyr(UNIVERSE_PRESENT_AGE_YEARS / 1e9);
+        }
         this.renderer.setCameraPreset(btn.dataset.cam);
       });
     });
@@ -510,13 +552,16 @@ export class SimulationUI {
       card.className = 'civ-card';
       card.dataset.civId = String(civ.id);
 
-      const speedStr = civ.speedC < 0.01 ? civ.speedC.toFixed(4) : civ.speedC.toFixed(3);
+      const speedStr =
+        civ.speedC < 0.001
+          ? `${(civ.speedC * 299792.458).toFixed(1)} km/s`
+          : `${civ.speedC < 0.01 ? civ.speedC.toFixed(4) : civ.speedC.toFixed(3)}c`;
       card.innerHTML = `
         <div class="civ-card-header">
           <div class="civ-title">
             <span class="civ-dot" style="background:${civ.colorHex}; box-shadow:0 0 8px ${civ.colorHex}"></span>
             <span class="civ-name" title="${civ.name}">${civ.name}</span>
-            <span class="civ-speed-tag">${speedStr}c</span>
+            <span class="civ-speed-tag">${speedStr}</span>
           </div>
           <div class="civ-card-actions">
             <button class="civ-mini-btn focus" type="button" title="Focus Camera">◎</button>
@@ -575,6 +620,32 @@ export class SimulationUI {
     this.el.timelineElapsedSpan.style.width = `${Math.max(0, curPct - startPct)}%`;
     this.el.timelineEpochLabel.textContent = this._describeCosmicEpoch(currentAgeYears);
     this.el.timelineTrack.setAttribute('aria-valuenow', (currentAgeYears / 1e9).toFixed(2));
+
+    // Update Voyager 1 & 2 telemetry
+    const dtVoyager = currentAgeYears - UNIVERSE_PRESENT_AGE_YEARS;
+    const formatProbeDist = (distLy) => {
+      if (distLy < 0.05) {
+        return `${Math.round(distLy * 63241.1).toLocaleString()} AU`;
+      }
+      if (distLy < 1000) {
+        return `${distLy.toFixed(distLy < 10 ? 2 : 1)} ly`;
+      }
+      return `${(distLy / 1000).toFixed(2)} kly`;
+    };
+
+    if (dtVoyager < 0) {
+      this.el.voyager1Distance.textContent = '—';
+      this.el.voyager2Distance.textContent = '—';
+      this.el.voyagerStatus.textContent = 'Pre-Launch';
+    } else {
+      const d1 = VOYAGER1_INITIAL_LY + dtVoyager * VOYAGER1_SPEED_C;
+      const d2 = VOYAGER2_INITIAL_LY + dtVoyager * VOYAGER2_SPEED_C;
+      this.el.voyager1Distance.textContent = formatProbeDist(d1);
+      this.el.voyager2Distance.textContent = formatProbeDist(d2);
+      const pct1 = (d1 / 100_000) * 100;
+      this.el.voyagerStatus.textContent =
+        pct1 < 0.01 ? 'Local Bubble' : `V1: ${pct1.toFixed(2)}% Galaxy`;
+    }
 
     const totalStars = this.sim.galaxy.starCount;
     for (const civ of this.sim.civilizations) {

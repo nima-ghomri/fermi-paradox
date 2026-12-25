@@ -1,8 +1,20 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { SOL_POSITION, GALAXY_RADIUS_KLY, findNearestStar } from './galaxy.js';
+import { UNIVERSE_PRESENT_AGE_YEARS } from './simulation.js';
 
 const MAX_ACTIVE_FLIGHTS_RENDERED = 6000;
+
+// Real Voyager 1 & 2 interstellar parameters
+// Voyager 1: ~17.0 km/s (~0.0000567c), heading toward Ophiuchus (l ≈ 31°, b ≈ +23°, above disk)
+// Voyager 2: ~15.4 km/s (~0.0000513c), heading toward Pavo/Telescopium (l ≈ 339°, b ≈ -32°, below disk)
+export const VOYAGER1_SPEED_C = 17.0 / 299792.458;
+export const VOYAGER1_INITIAL_LY = 0.00265; // ~168 AU (2026)
+export const VOYAGER1_DIR = new THREE.Vector3(0.474, 0.391, -0.789).normalize();
+
+export const VOYAGER2_SPEED_C = 15.4 / 299792.458;
+export const VOYAGER2_INITIAL_LY = 0.00223; // ~141 AU (2026)
+export const VOYAGER2_DIR = new THREE.Vector3(-0.304, -0.530, -0.792).normalize();
 
 /**
  * Manages the Three.js WebGL scene, camera, OrbitControls, Milky Way starfield,
@@ -36,7 +48,7 @@ export class GalaxyRenderer {
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.06;
-    this.controls.minDistance = 4;
+    this.controls.minDistance = 0.35;
     this.controls.maxDistance = 280;
     this.controls.target.set(0, 0, 0);
 
@@ -55,6 +67,17 @@ export class GalaxyRenderer {
     // Sol (Earth) beacon marker
     this.solMarker = this._createSolMarker();
     this.scene.add(this.solMarker);
+
+    // Voyager 1 & 2 spacecraft markers & 3D trajectory trails from Sol
+    this.showVoyager = true;
+    this.voyager1Position = SOL_POSITION.clone();
+    this.voyager2Position = SOL_POSITION.clone();
+    this.voyagerGroup = new THREE.Group();
+    this._voyager1 = this._createProbeVisual('✦ VOYAGER 1', 0xfbbf24, '#fde047', VOYAGER1_DIR);
+    this._voyager2 = this._createProbeVisual('✦ VOYAGER 2', 0xfb923c, '#fdba74', VOYAGER2_DIR);
+    this.voyagerGroup.add(this._voyager1.group);
+    this.voyagerGroup.add(this._voyager2.group);
+    this.scene.add(this.voyagerGroup);
 
     // Colonization web (completed star-to-star links) + live in-flight colony ships
     this.showPaths = true;
@@ -323,6 +346,113 @@ export class GalaxyRenderer {
     return group;
   }
 
+  _createProbeVisual(labelText, hexColor, cssColor, dirVec) {
+    const group = new THREE.Group();
+
+    const probe = new THREE.Group();
+    probe.position.copy(SOL_POSITION);
+
+    const bodyGeo = new THREE.OctahedronGeometry(0.18, 0);
+    const bodyMat = new THREE.MeshBasicMaterial({ color: hexColor });
+    probe.add(new THREE.Mesh(bodyGeo, bodyMat));
+
+    const haloGeo = new THREE.RingGeometry(0.32, 0.45, 28);
+    haloGeo.rotateX(-Math.PI / 2);
+    const haloMat = new THREE.MeshBasicMaterial({
+      color: hexColor,
+      transparent: true,
+      opacity: 0.9,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    probe.add(new THREE.Mesh(haloGeo, haloMat));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    ctx.font = '700 22px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = cssColor;
+    ctx.fillText(labelText, 128, 32);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    const spriteMat = new THREE.SpriteMaterial({
+      map: tex,
+      transparent: true,
+      depthWrite: false,
+    });
+    const sprite = new THREE.Sprite(spriteMat);
+    sprite.position.set(0, 1.45, 0);
+    sprite.scale.set(6.4, 1.6, 1);
+    probe.add(sprite);
+
+    group.add(probe);
+
+    // Trajectory trail from Sol to probe
+    const trailPos = new Float32Array([
+      SOL_POSITION.x, SOL_POSITION.y, SOL_POSITION.z,
+      SOL_POSITION.x, SOL_POSITION.y, SOL_POSITION.z,
+    ]);
+    const trailGeo = new THREE.BufferGeometry();
+    trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPos, 3));
+    const trailMat = new THREE.LineBasicMaterial({
+      color: hexColor,
+      transparent: true,
+      opacity: 0.92,
+      depthWrite: false,
+    });
+    const trail = new THREE.Line(trailGeo, trailMat);
+    trail.frustumCulled = false;
+    group.add(trail);
+
+    // Subtle future heading vector (3.0 kly preview ray so diverging 3D paths are clear)
+    const headingEnd = SOL_POSITION.clone().addScaledVector(dirVec, 3.0);
+    const headingGeo = new THREE.BufferGeometry().setFromPoints([SOL_POSITION, headingEnd]);
+    const headingMat = new THREE.LineBasicMaterial({
+      color: hexColor,
+      transparent: true,
+      opacity: 0.28,
+      depthWrite: false,
+    });
+    const heading = new THREE.Line(headingGeo, headingMat);
+    group.add(heading);
+
+    return { group, probe, trail };
+  }
+
+  _updateVoyager(sim) {
+    const currentAge = sim.getUniverseAgeYears();
+    const dt = currentAge - UNIVERSE_PRESENT_AGE_YEARS;
+    const launched = dt >= 0;
+
+    this.voyagerGroup.visible = this.showVoyager && launched;
+    if (!launched) {
+      this.voyager1Position.copy(SOL_POSITION);
+      this.voyager2Position.copy(SOL_POSITION);
+      return;
+    }
+
+    const updateOne = (visual, posOut, initialLy, speedC, dir) => {
+      const distKly = (initialLy + dt * speedC) / 1000.0;
+      posOut.copy(SOL_POSITION).addScaledVector(dir, distKly);
+      visual.probe.position.copy(posOut);
+
+      const camDist = this.camera.position.distanceTo(posOut);
+      const scale = Math.max(0.32, Math.min(2.2, camDist / 28));
+      visual.probe.scale.setScalar(scale);
+
+      const arr = visual.trail.geometry.attributes.position.array;
+      arr[3] = posOut.x;
+      arr[4] = posOut.y;
+      arr[5] = posOut.z;
+      visual.trail.geometry.attributes.position.needsUpdate = true;
+    };
+
+    updateOne(this._voyager1, this.voyager1Position, VOYAGER1_INITIAL_LY, VOYAGER1_SPEED_C, VOYAGER1_DIR);
+    updateOne(this._voyager2, this.voyager2Position, VOYAGER2_INITIAL_LY, VOYAGER2_SPEED_C, VOYAGER2_DIR);
+  }
   _createHoverMarker() {
     const group = new THREE.Group();
     const ringGeo = new THREE.RingGeometry(1.1, 1.5, 32);
@@ -394,6 +524,9 @@ export class GalaxyRenderer {
         this.civMeshes.set(civ.id, { group, beacon, ring });
       }
     }
+
+    // Update Voyager 1 spacecraft position & golden trail
+    this._updateVoyager(sim);
 
     // Update colonization web uniforms
     this.webLines.material.uniforms.uSimTime.value = sim.simTimeYears;
@@ -528,6 +661,10 @@ export class GalaxyRenderer {
     this.solMarker.visible = enabled;
   }
 
+  setShowVoyager(enabled) {
+    this.showVoyager = enabled;
+  }
+
   setShowGrid(enabled) {
     this.gridGroup.visible = enabled;
   }
@@ -562,6 +699,25 @@ export class GalaxyRenderer {
       this.animateCameraTo(
         new THREE.Vector3(SOL_POSITION.x + 8, SOL_POSITION.y + 10, SOL_POSITION.z + 16),
         SOL_POSITION.clone()
+      );
+    } else if (preset === 'voyager' || preset === 'voyager1') {
+      const target = this.voyager1Position.clone();
+      this.animateCameraTo(
+        target.clone().add(new THREE.Vector3(2.4, 1.6, 3.6)),
+        target
+      );
+    } else if (preset === 'voyager2') {
+      const target = this.voyager2Position.clone();
+      this.animateCameraTo(
+        target.clone().add(new THREE.Vector3(2.4, 1.2, 3.6)),
+        target
+      );
+    } else if (preset === 'voyagers') {
+      const mid = this.voyager1Position.clone().add(this.voyager2Position).multiplyScalar(0.5);
+      const span = Math.max(2.5, this.voyager1Position.distanceTo(this.voyager2Position) * 1.45);
+      this.animateCameraTo(
+        mid.clone().add(new THREE.Vector3(span * 0.9, span * 0.55, span * 1.35)),
+        mid
       );
     } else {
       this.animateCameraTo(new THREE.Vector3(0, 58, 92), new THREE.Vector3(0, 0, 0));
